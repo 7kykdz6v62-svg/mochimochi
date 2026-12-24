@@ -2,13 +2,11 @@
 <title>もちもち合体</title>
 <meta name="claude:search" content="ぷにぷにのおもちを打ち出し、同じ数字どうしを合体させるソフトボディ物理パズル。2048やスイカゲーム風。ドラッグで狙いと強さを決め、やわらかさや箱の揺れも調整できる。">
 <meta name="claude:viewport-fit-sides" content="cover">
-<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=M+PLUS+Rounded+1c:wght@500;800&display=swap">
 <style>
 /* layout: score bar, tall box canvas, sliders below */
-:root{--bg:#e9eef2;--fg:#22303c;--box:#fbfcfd;--line:#8fa0ae;--sub:#5b6b79;--accent:#d9466f}
-@media (prefers-color-scheme:dark){:root:not([data-theme="light"]){--bg:#141b22;--fg:#e8eef3;--box:#1e2831;--line:#54687a;--sub:#9db0c0;--accent:#ff7a9c;color-scheme:dark}}
-:root[data-theme="dark"]{--bg:#141b22;--fg:#e8eef3;--box:#1e2831;--line:#54687a;--sub:#9db0c0;--accent:#ff7a9c;color-scheme:dark}
-body{background:var(--bg);color:var(--fg);font-family:"M PLUS Rounded 1c",system-ui,sans-serif}
+:root{--bg:#000;--fg:#f5f5f5;--box:#050505;--line:#3a3a3a;--sub:#bdbdbd;--accent:#ff4d6d;color-scheme:dark}
+:root[data-theme="light"]{--bg:#e9eef2;--fg:#22303c;--box:#fbfcfd;--line:#8fa0ae;--sub:#5b6b79;--accent:#d9466f;color-scheme:light}
+body{background:var(--bg);color:var(--fg);font-family:ui-rounded,"Hiragino Maru Gothic ProN",system-ui,sans-serif}
 main{max-width:460px;margin:auto;padding-left:max(16px,env(safe-area-inset-left,0px));padding-right:max(16px,env(safe-area-inset-right,0px));padding-block:12px}
 header{display:flex;justify-content:space-between;align-items:center;gap:8px}
 h1{font-size:20px;margin:0;font-weight:800}
@@ -40,31 +38,33 @@ p{font-size:12px;color:var(--sub);line-height:1.7}
 <label>ぷるぷる時間<input type="range" id="wob" min="0" max="100" value="85"></label>
 <label>箱の揺れ<input type="range" id="shake" min="0" max="100" value="40"></label>
 <label>描画FPS<select id="fps"><option value="0">制限なし</option><option value="60">60</option><option value="30">30</option></select></label>
-<label>終了音の音量<input type="range" id="vol" min="0" max="100" value="30"></label>
-<label>操作を反転<input type="checkbox" id="flip" style="justify-self:start"></label>
+<label>音量<input type="range" id="vol" min="0" max="100" value="30"></label>
+<label>操作を反転<input type="checkbox" id="flip" style="justify-self:start" checked></label>
+<label>テーマ<select id="theme"><option value="dark">黒（sobosuba風）</option><option value="light">明るい</option></select></label>
+<label>狙い表示<select id="aimstyle"><option value="arrow">矢印</option><option value="traj">放物線</option></select></label>
 </details>
 <details><summary>遊び方</summary>
-<p>上の予約欄で漂っている玉から1つを押してドラッグし、離すと発射。指が遠いほど強く飛びます。玉の近くに戻して離すとキャンセル。「反転」にすると指と逆向きに飛びます。<br>待っている玉は左右の横から出てきて、撃つまで浮いています。撃った玉が浮いている玉と合体すると、合体後の玉も浮いたままです。<br>箱で作った一番大きい数字が増えるほど、浮く玉の数が増え、大きい玉も出ます。<br>合体するとできた数字が得点に加わります。1回の発射から1.5秒以内に続けて合体するとCHAINになり、得点が2倍、3倍と増えます（最大10倍）。<br><b>ゲームオーバー</b>：落ちた玉が積み上がり、左右の壁ぎわの両方で点線より上に出た状態が合計2.5秒ほど続くと終了です。片側だけならセーフで、浮いている玉は数えません。</p></details>
+<p>上の予約欄で漂っている玉から1つを押してドラッグし、離すと発射。指が遠いほど強く飛びます。初期設定では引いた逆向き（矢印の向き）に飛びます。玉の近くに戻して離すとキャンセル。「操作を反転」を外すと指の向きに飛びます。<br>待っている玉は左右の横から出てきて、撃つまで浮いています。撃った玉が浮いている玉と合体すると、合体後の玉も浮いたままです。<br>箱で作った一番大きい数字が増えるほど、浮く玉の数が増え、大きい玉も出ます。<br>合体するとできた数字が得点に加わります。1回の発射から1.5秒以内に続けて合体するとCHAINになり、得点が2倍、3倍と増えます（最大10倍）。<br><b>ゲームオーバー</b>：落ちた玉が積み上がり、左右の壁ぎわの両方で点線より上に出た状態が合計2.5秒ほど続くと終了です。片側だけならセーフで、浮いている玉は数えません。</p></details>
 </main>
 <script>
-let W=400;const H=600,LINE=105,BAR=56,LIMIT=2.5,SUB=4,DT=1/60/SUB,PAD=3,G=900;
+let W=400;const H=600,LINE=105,BAR=56,LIMIT=2.5,SUB=4,DT=1/60/SUB,PAD=3,G=900,CHAM=48,BY=175,BR=17;
 const cv=document.getElementById('c'),ctx=cv.getContext('2d'),$=id=>document.getElementById(id);
 let blobs,score,maxV,aim=null,sel=null,over,cool,press,shakeAmp=0,pops=[],best=0,dangerT=0;
-let chain=0,chainT=0,paused=false,mode='classic',pool,poolCount,time,spawnT,emptyT;
+let chain=0,chainT=0,paused=false,mode='classic',pool,poolCount,time,spawnT,emptyT,sidePops=[],pending=[],hitCool=0,bid=0;
 const store={get(k){try{return localStorage.getItem(k)}catch(e){return null}},set(k,v){try{localStorage.setItem(k,v)}catch(e){}}};
 const base=()=>mode==='triple'?3:2,need=()=>base(),val=l=>base()**l,topL=()=>mode==='triple'?9:14,safeCap=()=>mode==='narrow'?4:5;
-const radius=l=>Math.min(17*Math.pow(1.22,l),130);
-const HUE=[[350,90,83],[38,88,73],[92,48,68],[196,82,73],[268,62,77],[14,88,72],[165,50,64],[225,70,75],[322,62,72],[52,85,64]];
-const color=(l,d=0)=>{const [h,s,v]=HUE[l%HUE.length];return`hsl(${h} ${s}% ${v-d}%)`};
+const radius=l=>Math.min(17*Math.pow(1.27,l),145);
+const COLORS=['#ff3b30','#ff9500','#ffcc00','#34c759','#00c7be','#0a84ff','#bf5af2','#ff375f','#64d2ff','#30d158','#5ac8fa','#ffffff','#ffd60a','#ff9f0a','#f5f5f7'];
+const color=l=>COLORS[Math.min(l,COLORS.length-1)];
 
 function make(x,y,l,vx,vy,r0){
   const R=radius(l),n=Math.max(12,Math.min(44,Math.round(R*6.28/9))),r=r0||R,p=[];
   for(let i=0;i<n;i++){const a=i/n*6.2832,px=x+Math.cos(a)*r,py=y+Math.sin(a)*r;p.push({x:px,y:py,px:px-vx*DT,py:py-vy*DT,ox:px,oy:py})}
-  return {p,n,l,r,R,age:0,dead:false,x,y,wait:false,m:false}
+  return {p,n,l,r,R,age:0,dead:false,x,y,wait:false,m:false,id:++bid,tx:x,vx:0,vy:0}
 }
 function reset(){
   mode=$('mode').value;W=mode==='narrow'?320:400;
-  blobs=[];score=0;maxV=1;over=false;cool=0;dangerT=0;chain=0;chainT=0;paused=false;score=0;$('dlg').hidden=true;$('goal').hidden=mode!=='sprint';pops=[];aim=sel=null;pool=[0,1,2];poolCount=0;time=0;spawnT=0;emptyT=0;
+  blobs=[];score=0;maxV=1;over=false;cool=0;dangerT=0;chain=0;chainT=0;paused=false;score=0;$('dlg').hidden=true;$('goal').hidden=mode!=='sprint';pops=[];sidePops=[];pending=[];aim=sel=null;pool=[0,1,2];poolCount=0;time=0;spawnT=0;emptyT=0;
   best=+store.get('mochiBest3-'+mode)||0;$('over').hidden=true;hud();spawn(-1,draw1(0));spawn(1,draw1(W));spawn(-1,draw1(0))
 }
 const rank=()=>Math.round(Math.log(maxV)/Math.log(base())),grow=()=>Math.max(0,Math.floor((rank()-3)/2)),queueMax=()=>Math.min(6,3+grow());
@@ -120,13 +120,13 @@ function area(p){let a=0;for(let i=0,n=p.length;i<n;i++){const q=p[i],s=p[(i+1)%
 function shape(b,soft){
   const p=b.p,n=b.n,L=2*b.r*Math.sin(Math.PI/n),L2=2*b.r*Math.sin(2*Math.PI/n);
   const link=(a,c,len,k)=>{const dx=c.x-a.x,dy=c.y-a.y,d=Math.hypot(dx,dy)||1,f=(d-len)/d*.5*k;a.x+=dx*f;a.y+=dy*f;c.x-=dx*f;c.y-=dy*f};
-  for(let i=0;i<n;i++){link(p[i],p[(i+1)%n],L,.45);link(p[i],p[(i+2)%n],L2,.18-.14*soft)}
+  for(let i=0;i<n;i++){link(p[i],p[(i+1)%n],L,.45);link(p[i],p[(i+2)%n],L2,.13-.10*soft)}
   const A0=n/2*b.r*b.r*Math.sin(6.2832/n),g=[];let s=0;
   for(let i=0;i<n;i++){const a=p[(i+n-1)%n],c=p[(i+1)%n],gx=(c.y-a.y)/2,gy=(a.x-c.x)/2;g.push(gx,gy);s+=gx*gx+gy*gy}
-  const lam=(A0-area(p))/(s||1)*(.9-.7*soft);
+  const lam=(A0-area(p))/(s||1)*(.75-.55*soft);
   for(let i=0;i<n;i++){p[i].x+=g[2*i]*lam;p[i].y+=g[2*i+1]*lam}
 }
-function bounds(b){let a=1e9,c=1e9,d=-1e9,e=-1e9,sx=0,sy=0;for(const q of b.p){a=Math.min(a,q.x);c=Math.min(c,q.y);d=Math.max(d,q.x);e=Math.max(e,q.y);sx+=q.x;sy+=q.y}b.minx=a;b.miny=c;b.maxx=d;b.maxy=e;b.x=sx/b.n;b.y=sy/b.n}
+function bounds(b){let a=1e9,c=1e9,d=-1e9,e=-1e9,sx=0,sy=0;for(const q of b.p){a=Math.min(a,q.x);c=Math.min(c,q.y);d=Math.max(d,q.x);e=Math.max(e,q.y);sx+=q.x;sy+=q.y}b.minx=a;b.miny=c;b.maxx=d;b.maxy=e;b.x=sx/b.n;b.y=sy/b.n;let vx=0,vy=0;for(const q of b.p){vx+=q.x-q.px;vy+=q.y-q.py}b.vx=vx/b.n/DT;b.vy=vy/b.n/DT}
 
 // push particles of A out of polygon B; returns true when touching
 function collide(A,B){
@@ -154,6 +154,9 @@ function collide(A,B){
 
 function step(){
   const soft=$('soft').value/100,damp=.06-.055*($('wob').value/100);
+  const waiting=blobs.filter(b=>b.wait).sort((a,b)=>a.x-b.x);
+  waiting.forEach((b,i)=>b.tx=waiting.length===1?W/2:50+(W-100)*i/(waiting.length-1));
+  hitCool=Math.max(0,hitCool-1);
   for(let s=0;s<SUB;s++){
     for(const b of blobs){
       if(b.r<b.R)b.r=Math.min(b.R,b.r+b.R*DT*3);
@@ -162,7 +165,7 @@ function step(){
         let vx=q.x-q.px,vy=q.y-q.py;
         vx=(vx+(mx-vx)*damp)*.9992;vy=(vy+(my-vy)*damp)*.9992;
         const v=Math.hypot(vx,vy);if(v>6){vx*=6/v;vy*=6/v}
-        if(b.wait){vx*=.996;vy*=.99}
+        if(b.wait){vx*=.996;vy*=.99;vx+=(b.tx-b.x)*(b.enter?.002:.004)}
         q.px=q.x;q.py=q.y;q.x+=vx;q.y+=vy+(b.wait?(Math.max(BAR,b.r+6)-b.y)*30:G)*DT*DT;
       }
       shape(b,soft);
@@ -173,8 +176,10 @@ function step(){
       const a=blobs[i],b=blobs[j];
       if(a.minx>b.maxx+PAD||b.minx>a.maxx+PAD||a.miny>b.maxy+PAD||b.miny>a.maxy+PAD)continue;
       const t1=collide(a,b),t2=collide(b,a);
+      if((t1||t2)&&hitCool===0&&Math.hypot(a.vx-b.vx,a.vy-b.vy)>260){tone(110,55,.09,'sine',.6);hitCool=10}
       if((t1||t2)&&a.l===b.l&&a.l<topL()&&!(a.wait&&b.wait)){
-        for(const [u,v] of [[a,b],[b,a]]){if(!links.has(u))links.set(u,new Set());links.get(u).add(v)}
+        if(need()===2){if(!pending.some(m=>(m.a===a&&m.b===b)||(m.a===b&&m.b===a)))pending.push({a,b,t:7})}
+        else for(const [u,v] of [[a,b],[b,a]]){if(!links.has(u))links.set(u,new Set());links.get(u).add(v)}
       }
     }
     for(const [a,set] of links){
@@ -190,14 +195,18 @@ function step(){
       if(q.x<PAD){hit=PAD-q.x;q.x=PAD;q.px=q.x+(q.x-q.px)*.1}
       if(q.x>W-PAD){hit=q.x-W+PAD;q.x=W-PAD;q.px=q.x+(q.x-q.px)*.1}
       if(q.y>H-PAD){hit=q.y-H+PAD;q.y=H-PAD;q.px+=(q.x-q.px)*.08}
+      const cd=q.y-(H-CHAM);
+      if(cd>0&&q.x<cd+PAD){const push=(cd+PAD-q.x)/2;q.x+=push;q.y-=push;hit=Math.max(hit,push)}
+      if(cd>0&&W-q.x<cd+PAD){const push=(cd+PAD-(W-q.x))/2;q.x-=push;q.y-=push;hit=Math.max(hit,push)}
+      for(const bx of [0,W]){const dx=q.x-bx,dy=q.y-BY,d=Math.hypot(dx,dy);if(d<BR+PAD&&d>0){q.x=bx+dx/d*(BR+PAD);q.y=BY+dy/d*(BR+PAD);hit=Math.max(hit,BR+PAD-d)}}
       if(q.y<PAD){q.y=PAD}
-      if(hit>2.5)shakeAmp=Math.min(9,Math.max(shakeAmp,hit*1.2));
+      if(hit>2.5){shakeAmp=Math.min(9,Math.max(shakeAmp,hit*1.2));if(hit>5&&hitCool===0){tone(90,50,.08,'sine',.5);hitCool=10}}
     }
     for(const g of merges){
       let vx=0,vy=0,n=0,x=0,y=0;for(const c of g){x+=c.x/g.length;y+=c.y/g.length;n+=c.n;for(const q of c.p){vx+=q.x-q.px;vy+=q.y-q.py}}
       const k=1/n/DT,l=g[0].l+1;
       const m=make(x,y,l,vx*k,vy*k,radius(l)*.75);m.age=Math.max(...g.map(c=>c.age));m.m=true;m.wait=g.some(c=>c.wait);bounds(m);blobs.push(m);
-      maxV=Math.max(maxV,val(l));chain=chainT>0?chain+1:1;chainT=1.5;const pt=val(l)*Math.min(chain,10);score+=pt;pops.push({x,y,t:0,l,pt,chain});tone(260+Math.min(chain,10)*70,520+Math.min(chain,10)*90,.14,'sine',.8);
+      maxV=Math.max(maxV,val(l));chain=chainT>0?chain+1:1;chainT=1.5;const pt=val(l)*Math.min(chain,10);score+=pt;pops.push({x,y,t:0,l,pt,chain});sidePops.push({pt,chain,t:0});if(sidePops.length>6)sidePops.shift();tone(260+Math.min(chain,10)*70,520+Math.min(chain,10)*90,.14,'sine',.8);
     }
     if(merges.length){blobs=blobs.filter(b=>!b.dead);hud()}
   }
@@ -209,7 +218,16 @@ function step(){
   if(goal)finish(true);else if(dangerT>=LIMIT)finish(false);
   if((spawnT+=1/60)>.5){spawnT=0;if(!over)supply()}
   cool=Math.max(0,cool-1/60);shakeAmp*=.86;
-  pops.forEach(p=>p.t+=1/60);pops=pops.filter(p=>p.t<.9);
+  pops.forEach(p=>p.t+=1/60);pops=pops.filter(p=>p.t<.9);sidePops.forEach(p=>p.t+=1/60);sidePops=sidePops.filter(p=>p.t<1.4);for(const m of [...pending]){if(--m.t>0)continue;pending.splice(pending.indexOf(m),1);
+    const {a,b}=m;if(!blobs.includes(a)||!blobs.includes(b)||a.l!==b.l)continue;
+    if(Math.hypot(a.x-b.x,a.y-b.y)>(a.r+b.r)*1.7)continue;
+    let vx=0,vy=0,n=0;for(const c of [a,b]){n+=c.n;for(const q of c.p){vx+=q.x-q.px;vy+=q.y-q.py}}
+    const k=1/n/DT,l=a.l+1,x=(a.x+b.x)/2,y=(a.y+b.y)/2;
+    const nb=make(x,y,l,vx*k,vy*k,radius(l)*.75);nb.age=Math.max(a.age,b.age);nb.m=true;nb.wait=a.wait||b.wait;bounds(nb);
+    blobs=blobs.filter(c=>c!==a&&c!==b);blobs.push(nb);
+    maxV=Math.max(maxV,val(l));chain=chainT>0?chain+1:1;chainT=1.5;const pt=val(l)*Math.min(chain,10);score+=pt;
+    pops.push({x,y,t:0,l,pt,chain});sidePops.push({pt,chain,t:0});if(sidePops.length>6)sidePops.shift();
+    tone(260+Math.min(chain,10)*70,520+Math.min(chain,10)*90,.14,'sine',.8);hud()}
 }
 
 function blobPath(p){
@@ -218,8 +236,8 @@ function blobPath(p){
   ctx.closePath()
 }
 function label(x,y,l,r,m){
-  const t=String(val(l));ctx.fillStyle='#2b2230';ctx.textAlign='center';ctx.textBaseline='middle';
-  ctx.font=`${m?800:500} ${Math.max(10,r*(t.length>3?.55:.8))}px "M PLUS Rounded 1c",sans-serif`;ctx.fillText(t,x,y+1)
+  const t=String(val(l));ctx.fillStyle='#1a1a1a';ctx.textAlign='center';ctx.textBaseline='middle';
+  ctx.font=`800 ${Math.max(10,r*(t.length>3?.42:.6))}px ui-rounded,"Hiragino Maru Gothic ProN",system-ui,sans-serif`;ctx.fillText(t,x,y+1)
 }
 function power(){const f=$('flip').checked?-1:1,dx=(aim.x-sel.x)*f,dy=(aim.y-sel.y)*f,d=Math.hypot(dx,dy);return{d,ux:dx/(d||1),uy:dy/(d||1),v:Math.min(1300,d*4)}}
 function draw(alpha){
@@ -229,34 +247,43 @@ function draw(alpha){
   ctx.setTransform(k,0,0,k,0,0);ctx.clearRect(0,0,W,H);
   const sh=shakeAmp*($('shake').value/40);
   ctx.save();ctx.translate((Math.random()-.5)*sh,(Math.random()-.5)*sh);
-  ctx.fillStyle=col('--box');ctx.strokeStyle=col('--line');ctx.lineWidth=4;
-  ctx.beginPath();ctx.rect(2,2,W-4,H-4);ctx.fill();ctx.stroke();
-  ctx.setLineDash([6,8]);ctx.lineWidth=1.5;ctx.beginPath();ctx.moveTo(0,LINE);ctx.lineTo(W,LINE);ctx.stroke();ctx.setLineDash([]);
-  [14,W-14].forEach((x,i)=>{ctx.beginPath();ctx.arc(x,LINE,press&&press[i]?12:8,0,7);ctx.fillStyle=press&&press[i]?col('--accent'):'#c9788d';ctx.fill()});
+  ctx.fillStyle=col('--box');ctx.strokeStyle=col('--fg');ctx.lineWidth=7;ctx.lineJoin='round';
+  ctx.beginPath();ctx.moveTo(3,3);ctx.lineTo(W-3,3);ctx.lineTo(W-3,H-CHAM);ctx.lineTo(W-CHAM,H-3);ctx.lineTo(CHAM,H-3);ctx.lineTo(3,H-CHAM);ctx.closePath();ctx.fill();ctx.stroke();
+  ctx.globalAlpha=.25;ctx.strokeStyle=col('--fg');ctx.setLineDash([6,8]);ctx.lineWidth=1.5;ctx.beginPath();ctx.moveTo(0,LINE);ctx.lineTo(W,LINE);ctx.stroke();ctx.setLineDash([]);ctx.globalAlpha=1;
+  [0,W].forEach((x,i)=>{ctx.beginPath();ctx.arc(x,BY,BR,i?Math.PI/2:-Math.PI/2,i?Math.PI*1.5:Math.PI/2);ctx.closePath();ctx.fillStyle=(press&&press[i])||dangerT>0?'#ff3b30':'#8e8e93';ctx.fill();ctx.lineWidth=3;ctx.strokeStyle=col('--fg');ctx.stroke()});
   for(const b of blobs){
-    for(const q of b.p){q.dx=q.px+(q.x-q.px)*alpha;q.dy=q.py+(q.y-q.py)*alpha}
-    blobPath(b.p);const gr=ctx.createRadialGradient(b.x-b.r*.3,b.y-b.r*.4,b.r*.1,b.x,b.y,b.r*1.25);
-    gr.addColorStop(0,color(b.l,-12));gr.addColorStop(.6,color(b.l));gr.addColorStop(1,color(b.l,10));ctx.fillStyle=gr;ctx.fill();
-    ctx.lineWidth=2;ctx.lineJoin='round';ctx.strokeStyle=color(b.l,20);ctx.stroke();
-    ctx.fillStyle='rgba(255,255,255,.55)';ctx.beginPath();ctx.ellipse(b.x-b.r*.4,b.y-b.r*.48,b.r*.2,b.r*.12,-.6,0,7);ctx.fill();
+    for(const q of b.p){q.dx=q.px+(q.x-q.px)*alpha;q.dy=q.py+(q.y-q.py)*alpha;if(b.wait)q.dy=b.y+(q.dy-b.y)*.78}
+    blobPath(b.p);ctx.fillStyle=color(b.l);ctx.fill();
+    ctx.lineWidth=2;ctx.lineJoin='round';ctx.strokeStyle='rgba(0,0,0,.45)';ctx.stroke();
     label(b.x,b.y,b.l,b.r,b.m)
   }
   for(const p of pops){
     if(p.t<.4){ctx.globalAlpha=1-p.t/.4;ctx.strokeStyle=color(p.l);ctx.lineWidth=4;ctx.beginPath();ctx.arc(p.x,p.y,radius(p.l)+p.t*80,0,7);ctx.stroke()}
     ctx.globalAlpha=Math.min(1,(.9-p.t)*3);ctx.textAlign='center';ctx.textBaseline='middle';ctx.lineWidth=4;ctx.strokeStyle=col('--box');ctx.fillStyle=col('--accent');
     const y=p.y-radius(p.l)-p.t*30,t=(p.chain>1?p.chain+' CHAIN ':'')+'+'+p.pt;
-    ctx.font=`800 ${p.chain>1?22:15}px "M PLUS Rounded 1c",sans-serif`;const hw=ctx.measureText(t).width/2+8,x=Math.max(hw,Math.min(W-hw,p.x));ctx.strokeText(t,x,y);ctx.fillText(t,x,y);ctx.globalAlpha=1
+    ctx.font=`800 ${p.chain>1?22:15}px ui-rounded,"Hiragino Maru Gothic ProN",system-ui,sans-serif`;const hw=ctx.measureText(t).width/2+8,x=Math.max(hw,Math.min(W-hw,p.x));ctx.strokeText(t,x,y);ctx.fillText(t,x,y);ctx.globalAlpha=1
   }
+  ctx.save();ctx.translate(W-16,H/2+70);ctx.rotate(-Math.PI/2);ctx.globalAlpha=.92;ctx.fillStyle=col('--fg');ctx.textAlign='center';ctx.textBaseline='middle';ctx.font='800 34px ui-rounded,"Hiragino Maru Gothic ProN",system-ui,sans-serif';ctx.fillText(score,0,0);ctx.restore();ctx.globalAlpha=1;
+  sidePops.forEach((p,i)=>{ctx.globalAlpha=Math.min(1,(1.4-p.t)*2);ctx.fillStyle=col('--fg');ctx.textAlign='right';ctx.textBaseline='middle';ctx.font='800 15px ui-rounded,"Hiragino Maru Gothic ProN",system-ui,sans-serif';ctx.fillText((p.chain>1?p.chain+' CHAIN ':'')+'+'+p.pt,W-10,LINE+24+i*19)});ctx.globalAlpha=1;
   if(dangerT>0&&!over){
     ctx.strokeStyle=col('--accent');ctx.lineWidth=4;ctx.beginPath();ctx.moveTo(0,LINE);ctx.lineTo(W,LINE);ctx.stroke();ctx.strokeRect(2,2,W-4,H-4);
-    ctx.fillStyle=col('--accent');ctx.textAlign='center';ctx.textBaseline='middle';ctx.font='800 20px "M PLUS Rounded 1c",sans-serif';ctx.fillText('あぶない！',W/2,LINE+28);
-    ctx.font='800 56px "M PLUS Rounded 1c",sans-serif';ctx.fillText(Math.ceil(LIMIT-dangerT),W/2,LINE+72)
+    ctx.fillStyle=col('--accent');ctx.textAlign='center';ctx.textBaseline='middle';ctx.font='800 20px ui-rounded,"Hiragino Maru Gothic ProN",system-ui,sans-serif';ctx.fillText('あぶない！',W/2,LINE+28);
+    ctx.font='800 56px ui-rounded,"Hiragino Maru Gothic ProN",system-ui,sans-serif';ctx.fillText(Math.ceil(LIMIT-dangerT),W/2,LINE+72)
   }
   if(!over&&aim&&sel&&power().d>25){
-    const a=power();ctx.fillStyle=col('--accent');
-    let x=sel.x,y=sel.y,vx=a.ux*a.v,vy=a.uy*a.v;
-    for(let i=1;i<=36;i++){vy+=G/60;x+=vx/60;y+=vy/60;if(x<0||x>W){vx=-vx*.3;x=Math.max(0,Math.min(W,x))}if(i%3===0&&y>0&&y<H){ctx.beginPath();ctx.arc(x,y,3,0,7);ctx.fill()}}
-    ctx.fillRect(W/2-55,LINE+10,110*a.v/1300,6);
+    const a=power();
+    if($('aimstyle').value==='traj'){
+      ctx.fillStyle=col('--accent');let x=sel.x,y=sel.y,vx=a.ux*a.v,vy=a.uy*a.v;
+      for(let i=1;i<=36;i++){vy+=G/60;x+=vx/60;y+=vy/60;if(x<0||x>W){vx=-vx*.3;x=Math.max(0,Math.min(W,x))}if(i%3===0&&y>0&&y<H){ctx.beginPath();ctx.arc(x,y,3,0,7);ctx.fill()}}
+      ctx.fillRect(W/2-55,LINE+10,110*a.v/1300,6);
+    }else{
+      const len=40+a.v/1300*110,ex=sel.x+a.ux*len,ey=sel.y+a.uy*len;
+      ctx.strokeStyle='#fff';ctx.fillStyle='#fff';ctx.lineWidth=3;ctx.lineCap='round';
+      ctx.beginPath();ctx.moveTo(sel.x,sel.y);ctx.lineTo(ex,ey);ctx.stroke();
+      const ha=Math.atan2(a.uy,a.ux);
+      ctx.beginPath();ctx.moveTo(ex,ey);ctx.lineTo(ex-Math.cos(ha-.45)*16,ey-Math.sin(ha-.45)*16);ctx.lineTo(ex-Math.cos(ha+.45)*16,ey-Math.sin(ha+.45)*16);ctx.closePath();ctx.fill();
+      ctx.beginPath();ctx.arc(ex,ey,7,0,7);ctx.stroke();
+    }
   }
   ctx.restore()
 }
@@ -292,10 +319,13 @@ $('mode').onchange=()=>{const to=$('mode').value;$('mode').value=mode;
 const pause=()=>{if(!over&&!stopped())dialog('一時停止','',[['再開'],['最初から',()=>ask('今のゲームを消して、最初からやり直しますか？',restart),true]])};
 $('pause').onclick=pause;
 addEventListener('visibilitychange',()=>{if(document.hidden&&playing())pause()});
-const KEYS=['soft','wob','shake','fps','vol','flip','mode'];
+const KEYS=['soft','wob','shake','fps','vol','flip','mode','theme','aimstyle'];
 function saveSet(){store.set('mochiSet',JSON.stringify(Object.fromEntries(KEYS.map(k=>[k,k==='flip'?$(k).checked:$(k).value]))))}
 for(const k of KEYS.slice(0,-1))$(k).addEventListener('input',saveSet);
-try{const d=JSON.parse(store.get('mochiSet'))||{};for(const k of KEYS)if(k in d){if(k==='flip')$(k).checked=d[k];else $(k).value=d[k]}}catch(e){}
+try{const d=JSON.parse(store.get('mochiSet'))||{};for(const k of KEYS)if(k in d){if(k==='flip')$(k).checked=d[k];else $(k).value=d[k]}
+if(!('theme' in d))$('flip').checked=true}catch(e){}
+const applyTheme=()=>document.documentElement.dataset.theme=$('theme').value;
+$('theme').addEventListener('input',applyTheme);applyTheme();
 addEventListener('pagehide',save);setInterval(save,3000);
 
 let last=performance.now(),acc=0,drawn=0;
@@ -307,7 +337,7 @@ function loop(t){
   requestAnimationFrame(loop)
 }
 load();requestAnimationFrame(loop);
-if(!store.get('mochiTut'))dialog('遊び方','浮いている玉を押してドラッグし、指を離すと発射します。同じ数字をくっつけると合体します。左右の両方が点線より上まで積もると終了です。',[['はじめる',()=>store.set('mochiTut','1')]]);
+if(!store.get('mochiTut'))dialog('遊び方','浮いている玉を押して引き、指を離すと矢印の向きに発射します。同じ数字をくっつけると合体します。左右の両方が点線より上まで積もると終了です。',[['はじめる',()=>store.set('mochiTut','1')]]);
 </script>
 
 </body></html>
