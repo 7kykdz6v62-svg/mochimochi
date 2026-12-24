@@ -60,7 +60,7 @@ const color=l=>COLORS[Math.min(l,COLORS.length-1)];
 function make(x,y,l,vx,vy,r0){
   const R=radius(l),n=Math.max(12,Math.min(44,Math.round(R*6.28/9))),r=r0||R,p=[];
   for(let i=0;i<n;i++){const a=i/n*6.2832,px=x+Math.cos(a)*r,py=y+Math.sin(a)*r;p.push({x:px,y:py,px:px-vx*DT,py:py-vy*DT,ox:px,oy:py})}
-  return {p,n,l,r,R,age:0,dead:false,x,y,wait:false,m:false,id:++bid,tx:x,vx:0,vy:0}
+  return {p,n,l,r,R,age:0,dead:false,x,y,wait:false,m:false,id:++bid,tx:x,vx:0,vy:0,wob:0,wobT:0,wobP:Math.random()*6.2832,wobCool:0}
 }
 function reset(){
   mode=$('mode').value;W=mode==='narrow'?320:400;
@@ -83,7 +83,7 @@ function draw1(x){
 const packedXs=rs=>{if(!rs.length)return[];const gap=0;let total=rs.reduce((a,r)=>a+2*r,0)+gap*(rs.length-1);const k=Math.min(1,(W-16)/total);let x=W/2-total*k/2;return rs.map(r=>{const cx=x+r*k;x+=(2*r+gap)*k;return cx})};
 function spawn(side,l,at,fadeIn){
   const r=radius(l),x=at??(side<0?r+PAD+2:W-r-PAD-2);
-  const b=make(x,62,l,at===undefined?-side*170:0,0);b.wait=true;b.enter=at===undefined;b.side=side;b.fade=fadeIn?0:1;bounds(b);blobs.push(b)
+  const b=make(x,62,l,at===undefined?-side*240:0,0);b.wait=true;b.enter=at===undefined;b.side=side;b.fade=fadeIn?0:1;bounds(b);blobs.push(b)
 }
 function spawnSlot(){
   const waiting=blobs.filter(b=>b.wait).sort((a,b)=>a.x-b.x);
@@ -122,14 +122,16 @@ function load(){
     maxV=d.maxV;pool=d.pool;poolCount=Math.max(d.poolCount||0,blobs.filter(b=>b.wait).length-1);time=d.time;hud()}catch(e){reset()}
 }
 
+const excite=(b,amt)=>{if(amt>(b.wob||0)){b.wob=Math.min(.10,amt);b.wobCool=10;return}if(b.wobCool>0)return;b.wob=Math.min(.10,(b.wob||0)+amt);b.wobCool=10};
+const wobbleFactor=(b,th)=>{const amp=(b.wob||0)*(b.wait?.55:1);return 1+amp*(.7*Math.sin(2*th+b.wobP)*Math.cos(b.wobT)+.4*Math.sin(3*th-b.wobP)*Math.cos(b.wobT*1.37))};
 function area(p){let a=0;for(let i=0,n=p.length;i<n;i++){const q=p[i],s=p[(i+1)%n];a+=q.x*s.y-s.x*q.y}return a/2}
 function shape(b,soft){
   const p=b.p,n=b.n,L=2*b.r*Math.sin(Math.PI/n),L2=2*b.r*Math.sin(2*Math.PI/n);
   const link=(a,c,len,k)=>{const dx=c.x-a.x,dy=c.y-a.y,d=Math.hypot(dx,dy)||1,f=(d-len)/d*.5*k;a.x+=dx*f;a.y+=dy*f;c.x-=dx*f;c.y-=dy*f};
-  for(let i=0;i<n;i++){link(p[i],p[(i+1)%n],L,.94-.30*soft);link(p[i],p[(i+2)%n],L2,Math.max(.04,.26-.22*soft))}
+  for(let i=0;i<n;i++){link(p[i],p[(i+1)%n],L,.94-.38*soft);link(p[i],p[(i+2)%n],L2,Math.max(.02,.26-.30*soft))}
   const A0=n/2*b.r*b.r*Math.sin(6.2832/n),g=[];let s=0;
   for(let i=0;i<n;i++){const a=p[(i+n-1)%n],c=p[(i+1)%n],gx=(c.y-a.y)/2,gy=(a.x-c.x)/2;g.push(gx,gy);s+=gx*gx+gy*gy}
-  const lam=(A0-area(p))/(s||1)*Math.max(.35,.98-.65*soft);
+  const lam=(A0-area(p))/(s||1)*Math.max(.25,.98-.80*soft);
   for(let i=0;i<n;i++){p[i].x+=g[2*i]*lam;p[i].y+=g[2*i+1]*lam}
 }
 function bounds(b){let a=1e9,c=1e9,d=-1e9,e=-1e9,sx=0,sy=0;for(const q of b.p){a=Math.min(a,q.x);c=Math.min(c,q.y);d=Math.max(d,q.x);e=Math.max(e,q.y);sx+=q.x;sy+=q.y}b.minx=a;b.miny=c;b.maxx=d;b.maxy=e;b.x=sx/b.n;b.y=sy/b.n;let vx=0,vy=0;for(const q of b.p){vx+=q.x-q.px;vy+=q.y-q.py}b.vx=vx/b.n/DT;b.vy=vy/b.n/DT}
@@ -159,7 +161,7 @@ function collide(A,B,k=1){const mA=A.r*A.r,mB=B.r*B.r,shareA=mB/(mA+mB),shareB=m
 }
 
 function step(){
-  const soft=$('soft').value/100,damp=.06-.055*($('wob').value/100);
+  const soft=$('soft').value/100,damp=.045-.042*($('wob').value/100);
   const waiting=blobs.filter(b=>b.wait).sort((a,b)=>a.x-b.x);
   const slots=packedXs(waiting.map(b=>b.r));waiting.forEach((b,i)=>b.tx=slots[i]);
   for(let k=0;k<4;k++)for(let i=0;i+1<waiting.length;i++){const a=waiting[i],b=waiting[i+1],need=a.r+b.r,d=b.x-a.x;
@@ -173,21 +175,24 @@ function step(){
         let vx=q.x-q.px,vy=q.y-q.py;
         vx=(vx+(mx-vx)*damp)*.9992;vy=(vy+(my-vy)*damp)*.9992;
         const v=Math.hypot(vx,vy);if(v>6){vx*=6/v;vy*=6/v}
-        if(b.wait){vy*=.9;const cap=b.enter?280:180,tvx=Math.max(-cap,Math.min(cap,(b.tx-b.x)*4))*DT;vx+=(tvx-vx)*(b.enter?.10:.07)}
+        if(b.wait){vy*=.9;const cap=b.enter?320:220,tvx=Math.max(-cap,Math.min(cap,(b.tx-b.x)*6))*DT;vx+=(tvx-vx)*(b.enter?.12:.10)}
         q.px=q.x;q.py=q.y;q.x+=vx;q.y+=vy+(b.wait?(62-b.y)*30:G)*DT*DT;
       }
       shape(b,soft);shape(b,soft);
-      if(b.wait){bounds(b);for(let i=0;i<b.n;i++){const a=i/b.n*6.2832,q=b.p[i],tx=b.x+Math.cos(a)*b.r,ty=b.y+Math.sin(a)*b.r;q.x+=(tx-q.x)*.18;q.y+=(ty-q.y)*.18}}
+      if(b.wait){bounds(b);for(let i=0;i<b.n;i++){const a=i/b.n*6.2832,q=b.p[i],tx=b.x+Math.cos(a)*b.r,ty=b.y+Math.sin(a)*b.r;q.x+=(tx-q.x)*.16;q.y+=(ty-q.y)*.16}}
     }
     blobs.forEach(bounds);
     const merges=[],links=new Map();
     for(let i=0;i<blobs.length;i++)for(let j=i+1;j<blobs.length;j++){
       const a=blobs[i],b=blobs[j];
-      if(a.minx>b.maxx+PAD||b.minx>a.maxx+PAD||a.miny>b.maxy+PAD||b.miny>a.maxy+PAD)continue;
+      if(a.minx>b.maxx+PAD+14||b.minx>a.maxx+PAD+14||a.miny>b.maxy+PAD+14||b.miny>a.maxy+PAD+14)continue;
       const ww=a.wait&&b.wait,t1=collide(a,b,ww?.4:1),t2=collide(b,a,ww?.4:1);
-      if((t1||t2)&&hitCool===0&&Math.hypot(a.vx-b.vx,a.vy-b.vy)>260){tone(110,55,.09,'sine',.6);hitCool=10}
-      if((t1||t2)&&a.l===b.l&&a.l<topL()){
-        if(need()===2){if(!pending.some(m=>(m.a===a&&m.b===b)||(m.a===b&&m.b===a)))pending.push({a,b,t:1})}
+      const relV=Math.hypot(a.vx-b.vx,a.vy-b.vy);
+      if((t1||t2)&&relV>200){const amt=Math.min(.09,(relV-150)/4000+.03);excite(a,amt);excite(b,amt)}
+      if((t1||t2)&&hitCool===0&&relV>260){tone(110,55,.09,'sine',.6);hitCool=10}
+      const near=Math.hypot(a.x-b.x,a.y-b.y)<(a.r+b.r)*(ww?1.14:1.08);
+      if((t1||t2||near)&&a.l===b.l&&a.l<topL()){
+        if(need()===2){if(!pending.some(m=>(m.a===a&&m.b===b)||(m.a===b&&m.b===a)))pending.push({a,b,t:0})}
         else for(const [u,v] of [[a,b],[b,a]]){if(!links.has(u))links.set(u,new Set());links.get(u).add(v)}
       }
     }
@@ -209,18 +214,18 @@ function step(){
       if(cd>0&&W-q.x<cd+PAD){const push=(cd+PAD-(W-q.x))/2;q.x-=push;q.y-=push;hit=Math.max(hit,push)}
       for(const bx of [0,W]){const dx=q.x-bx,dy=q.y-BY,d=Math.hypot(dx,dy);if(d<BR+PAD&&d>0){q.x=bx+dx/d*(BR+PAD);q.y=BY+dy/d*(BR+PAD);hit=Math.max(hit,BR+PAD-d)}}
       if(q.y<PAD){q.y=PAD}
-      if(hit>2.5){shakeAmp=Math.min(9,Math.max(shakeAmp,hit*1.2));if(hit>5&&hitCool===0){tone(90,50,.08,'sine',.5);hitCool=10}}
+      if(hit>1.2)excite(b,Math.min(.10,Math.hypot(q.x-q.px,q.y-q.py)/DT/3500));if(hit>2.5){shakeAmp=Math.min(9,Math.max(shakeAmp,hit*1.2));if(hit>5&&hitCool===0){tone(90,50,.08,'sine',.5);hitCool=10}}
     }
     for(const g of merges){
       let vx=0,vy=0,n=0,x=0,y=0;for(const c of g){x+=c.x/g.length;y+=c.y/g.length;n+=c.n;for(const q of c.p){vx+=q.x-q.px;vy+=q.y-q.py}}
       const k=1/n/DT,l=g[0].l+1;
-      const m=make(x,y,l,vx*k,vy*k,radius(l)*.75);m.age=Math.max(...g.map(c=>c.age));m.m=true;m.wait=g.some(c=>c.wait);m.flash=m.flashDur=Math.min(1,.5+l*.04);bounds(m);blobs.push(m);
+      const m=make(x,y,l,vx*k,vy*k,radius(l)*.75);m.age=Math.max(...g.map(c=>c.age));m.m=true;m.wait=g.some(c=>c.wait);m.flash=m.flashDur=Math.min(1,.5+l*.04);m.wob=.10;bounds(m);blobs.push(m);
       maxV=Math.max(maxV,val(l));chain=chainT>0?chain+1:1;chainT=1.5;const pt=val(l);pops.push({x,y,t:0,l,pt,chain});sidePops.push({pt,chain,t:0});if(sidePops.length>6)sidePops.shift();tone(260+Math.min(chain,10)*70,520+Math.min(chain,10)*90,.14,'sine',.8);
     }
     if(merges.length){blobs=blobs.filter(b=>!b.dead);hud()}
   }
   let L=false,R=false,goal=false;
-  for(const b of blobs){b.age+=1/60;if(b.flash>0)b.flash=Math.max(0,b.flash-1/60);if(b.fade!==undefined&&b.fade<1)b.fade=Math.min(1,b.fade+1/30);if(!b.wait&&b.age>2)for(const q of b.p)if(q.y<LINE){if(q.x<70)L=true;if(q.x>W-70)R=true}
+  for(const b of blobs){b.age+=1/60;b.wobCool=Math.max(0,(b.wobCool||0)-1);if(b.wob>0){b.wobT+=(1/60)*(30-Math.min(12,b.r*.12));b.wob*=Math.exp(-(1/60)/(.25+.85*($('wob').value/100)));if(b.wob<.001)b.wob=0}if(b.flash>0)b.flash=Math.max(0,b.flash-1/60);if(b.fade!==undefined&&b.fade<1)b.fade=Math.min(1,b.fade+1/30);if(!b.wait&&b.age>2)for(const q of b.p)if(q.y<LINE){if(q.x<70)L=true;if(q.x>W-70)R=true}
     }
   if(mode==='sprint'&&blobs.some(b=>!b.wait&&b.l>=13)){
     const bp=[false,false];
@@ -229,14 +234,14 @@ function step(){
   press=[L,R];const was=Math.ceil(LIMIT-dangerT);dangerT=L&&R?dangerT+1/60:Math.max(0,dangerT-1/60);time+=1/60;chainT=Math.max(0,chainT-1/60);
   if(L&&R&&(Math.ceil(LIMIT-dangerT)!==was||dangerT<=1/60))tone(880,880,.12,'square',.5);
   if(goal)finish(true);else if(dangerT>=LIMIT)finish(false);
-  if((spawnT+=1/60)>.5){spawnT=0;if(!over)supply()}
+  if((spawnT+=1/60)>.25){spawnT=0;if(!over)supply()}
   cool=Math.max(0,cool-1/60);shakeAmp*=.86;
   pops.forEach(p=>p.t+=1/60);pops=pops.filter(p=>p.t<.9);sidePops.forEach(p=>p.t+=1/60);sidePops=sidePops.filter(p=>p.t<1.4);for(const m of [...pending]){if(--m.t>0)continue;pending.splice(pending.indexOf(m),1);
     const {a,b}=m;if(!blobs.includes(a)||!blobs.includes(b)||a.l!==b.l)continue;
     if(Math.hypot(a.x-b.x,a.y-b.y)>(a.r+b.r)*1.7)continue;
     let vx=0,vy=0,n=0;for(const c of [a,b]){n+=c.n;for(const q of c.p){vx+=q.x-q.px;vy+=q.y-q.py}}
     const k=1/n/DT,l=a.l+1,x=(a.x+b.x)/2,y=(a.y+b.y)/2;
-    const nb=make(x,y,l,vx*k,vy*k,radius(l)*.75);nb.age=Math.max(a.age,b.age);nb.m=true;nb.wait=a.wait||b.wait;nb.flash=nb.flashDur=Math.min(1,.5+l*.04);bounds(nb);
+    const nb=make(x,y,l,vx*k,vy*k,radius(l)*.75);nb.age=Math.max(a.age,b.age);nb.m=true;nb.wait=a.wait||b.wait;nb.flash=nb.flashDur=Math.min(1,.5+l*.04);nb.wob=.10;bounds(nb);
     blobs=blobs.filter(c=>c!==a&&c!==b);blobs.push(nb);
     maxV=Math.max(maxV,val(l));chain=chainT>0?chain+1:1;chainT=1.5;const pt=val(l);
     pops.push({x,y,t:0,l,pt,chain});sidePops.push({pt,chain,t:0});if(sidePops.length>6)sidePops.shift();
@@ -266,7 +271,7 @@ function draw(alpha){
   [0,W].forEach((x,i)=>{ctx.beginPath();ctx.arc(x,BY,BR,i?Math.PI/2:-Math.PI/2,i?Math.PI*1.5:Math.PI/2);ctx.closePath();ctx.fillStyle=(press&&press[i])||dangerT>0?'#ff3b30':'#8e8e93';ctx.fill();ctx.lineWidth=3;ctx.strokeStyle=col('--fg');ctx.stroke()});
   for(const b of blobs){
     ctx.globalAlpha=b.fade===undefined?1:b.fade;
-    for(const q of b.p){q.dx=q.px+(q.x-q.px)*alpha;q.dy=q.py+(q.y-q.py)*alpha;if(b.wait)q.dy=b.y+(q.dy-b.y)*.78}
+    for(const q of b.p){q.dx=q.px+(q.x-q.px)*alpha;q.dy=q.py+(q.y-q.py)*alpha;if(b.wob>0){const f=wobbleFactor(b,Math.atan2(q.dy-b.y,q.dx-b.x));q.dx=b.x+(q.dx-b.x)*f;q.dy=b.y+(q.dy-b.y)*f}if(b.wait)q.dy=b.y+(q.dy-b.y)*.78}
     blobPath(b.p);ctx.fillStyle=color(b.l);ctx.fill();
     if(b.flash>0){ctx.globalAlpha=(b.fade===undefined?1:b.fade)*.85*(b.flash/b.flashDur);blobPath(b.p);ctx.fillStyle='#fff';ctx.fill();ctx.globalAlpha=b.fade===undefined?1:b.fade}
     label(b.x,b.y,b.l,b.r,b.m);ctx.globalAlpha=1
@@ -315,7 +320,7 @@ cv.addEventListener('pointerup',e=>{
   if(!aim||over||stopped())return;aim=pos(e);const a=power(),b=sel;aim=sel=null;
   if(a.d<=25||!blobs.includes(b))return;
   for(const q of b.p){q.px-=a.ux*a.v*DT;q.py-=a.uy*a.v*DT}
-  b.wait=false;b.enter=false;b.age=0;poolCount++;chain=0;chainT=0;hud();tone(180+a.v*.2,90,.16,'triangle',.7);
+  b.wait=false;b.enter=false;b.age=0;excite(b,.05);poolCount++;chain=0;chainT=0;hud();tone(180+a.v*.2,90,.16,'triangle',.7);
 });
 cv.addEventListener('pointercancel',()=>aim=sel=null);
 cv.addEventListener('contextmenu',e=>{e.preventDefault();aim=null});
