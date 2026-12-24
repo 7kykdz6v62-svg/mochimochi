@@ -34,7 +34,7 @@ p{font-size:12px;color:var(--sub);line-height:1.7}
 <div id="over" hidden><h1 id="ttl">ゲームオーバー</h1><div id="final"></div><br><button id="again">もう一度</button></div>
 <div id="dlg" role="dialog" aria-modal="true" hidden><h1 id="dt"></h1><div id="dm"></div><div class="btns" id="db"></div></div></div>
 <details><summary>設定</summary>
-<label>やわらかさ<input type="range" id="soft" min="0" max="100" value="80"></label>
+<label>やわらかさ<input type="range" id="soft" min="0" max="100" value="60"></label>
 <label>ぷるぷる時間<input type="range" id="wob" min="0" max="100" value="85"></label>
 <label>箱の揺れ<input type="range" id="shake" min="0" max="100" value="40"></label>
 <label>描画FPS<select id="fps"><option value="0">制限なし</option><option value="60">60</option><option value="30">30</option></select></label>
@@ -80,8 +80,8 @@ function draw1(x){
   return c.find((l,i)=>(r-=w[i])<0)??c[0]
 }
 function spawn(side,l,at){
-  const r=radius(l),x=at??(side<0?-r-4-blobs.filter(b=>b.enter&&b.side<0).length*60:W+r+4);
-  const b=make(x,Math.max(BAR,r+6),l,at===undefined?-side*170:0,0);b.wait=true;b.enter=at===undefined;b.side=side;bounds(b);blobs.push(b)
+  const r=radius(l),x=at??(side<0?r+PAD+2:W-r-PAD-2);
+  const b=make(x,Math.max(BAR,r+6),l,at===undefined?-side*170:0,0);b.wait=true;b.enter=at===undefined;b.side=side;b.fade=at===undefined?0:1;bounds(b);blobs.push(b)
 }
 const clear=(side,r)=>blobs.every(b=>!b.wait||(side<0?b.minx>2*r+6:b.maxx<W-2*r-6));
 let turn=1;
@@ -120,7 +120,7 @@ function area(p){let a=0;for(let i=0,n=p.length;i<n;i++){const q=p[i],s=p[(i+1)%
 function shape(b,soft){
   const p=b.p,n=b.n,L=2*b.r*Math.sin(Math.PI/n),L2=2*b.r*Math.sin(2*Math.PI/n);
   const link=(a,c,len,k)=>{const dx=c.x-a.x,dy=c.y-a.y,d=Math.hypot(dx,dy)||1,f=(d-len)/d*.5*k;a.x+=dx*f;a.y+=dy*f;c.x-=dx*f;c.y-=dy*f};
-  for(let i=0;i<n;i++){link(p[i],p[(i+1)%n],L,.45);link(p[i],p[(i+2)%n],L2,.13-.10*soft)}
+  for(let i=0;i<n;i++){link(p[i],p[(i+1)%n],L,.7);link(p[i],p[(i+2)%n],L2,.13-.10*soft)}
   const A0=n/2*b.r*b.r*Math.sin(6.2832/n),g=[];let s=0;
   for(let i=0;i<n;i++){const a=p[(i+n-1)%n],c=p[(i+1)%n],gx=(c.y-a.y)/2,gy=(a.x-c.x)/2;g.push(gx,gy);s+=gx*gx+gy*gy}
   const lam=(A0-area(p))/(s||1)*(.75-.55*soft);
@@ -153,7 +153,7 @@ function collide(A,B){
 }
 
 function step(){
-  const soft=$('soft').value/100,damp=.06-.055*($('wob').value/100);
+  const soft=$('soft').value/100*.7,damp=.06-.055*($('wob').value/100);
   const waiting=blobs.filter(b=>b.wait).sort((a,b)=>a.x-b.x);
   waiting.forEach((b,i)=>b.tx=waiting.length===1?W/2:50+(W-100)*i/(waiting.length-1));
   hitCool=Math.max(0,hitCool-1);
@@ -211,7 +211,7 @@ function step(){
     if(merges.length){blobs=blobs.filter(b=>!b.dead);hud()}
   }
   let L=false,R=false,goal=false;
-  for(const b of blobs){b.age+=1/60;if(!b.wait&&b.age>2)for(const q of b.p)if(q.y<LINE){if(q.x<70)L=true;if(q.x>W-70)R=true}
+  for(const b of blobs){b.age+=1/60;if(b.fade!==undefined&&b.fade<1)b.fade=Math.min(1,b.fade+1/30);if(!b.wait&&b.age>2)for(const q of b.p)if(q.y<LINE){if(q.x<70)L=true;if(q.x>W-70)R=true}
     if(mode==='sprint'&&b.l>=13)for(const q of b.p)if((q.x<30||q.x>W-30)&&Math.abs(q.y-LINE)<18)goal=true}
   press=[L,R];const was=Math.ceil(LIMIT-dangerT);dangerT=L&&R?dangerT+1/60:Math.max(0,dangerT-1/60);time+=1/60;chainT=Math.max(0,chainT-1/60);
   if(L&&R&&(Math.ceil(LIMIT-dangerT)!==was||dangerT<=1/60))tone(880,880,.12,'square',.5);
@@ -252,10 +252,11 @@ function draw(alpha){
   ctx.globalAlpha=.25;ctx.strokeStyle=col('--fg');ctx.setLineDash([6,8]);ctx.lineWidth=1.5;ctx.beginPath();ctx.moveTo(0,LINE);ctx.lineTo(W,LINE);ctx.stroke();ctx.setLineDash([]);ctx.globalAlpha=1;
   [0,W].forEach((x,i)=>{ctx.beginPath();ctx.arc(x,BY,BR,i?Math.PI/2:-Math.PI/2,i?Math.PI*1.5:Math.PI/2);ctx.closePath();ctx.fillStyle=(press&&press[i])||dangerT>0?'#ff3b30':'#8e8e93';ctx.fill();ctx.lineWidth=3;ctx.strokeStyle=col('--fg');ctx.stroke()});
   for(const b of blobs){
+    ctx.globalAlpha=b.fade===undefined?1:b.fade;
     for(const q of b.p){q.dx=q.px+(q.x-q.px)*alpha;q.dy=q.py+(q.y-q.py)*alpha;if(b.wait)q.dy=b.y+(q.dy-b.y)*.78}
     blobPath(b.p);ctx.fillStyle=color(b.l);ctx.fill();
     ctx.lineWidth=2;ctx.lineJoin='round';ctx.strokeStyle='rgba(0,0,0,.45)';ctx.stroke();
-    label(b.x,b.y,b.l,b.r,b.m)
+    label(b.x,b.y,b.l,b.r,b.m);ctx.globalAlpha=1
   }
   for(const p of pops){
     if(p.t<.4){ctx.globalAlpha=1-p.t/.4;ctx.strokeStyle=color(p.l);ctx.lineWidth=4;ctx.beginPath();ctx.arc(p.x,p.y,radius(p.l)+p.t*80,0,7);ctx.stroke()}
@@ -263,7 +264,7 @@ function draw(alpha){
     const y=p.y-radius(p.l)-p.t*30,t=(p.chain>1?p.chain+' CHAIN ':'')+'+'+p.pt;
     ctx.font=`800 ${p.chain>1?22:15}px ui-rounded,"Hiragino Maru Gothic ProN",system-ui,sans-serif`;const hw=ctx.measureText(t).width/2+8,x=Math.max(hw,Math.min(W-hw,p.x));ctx.strokeText(t,x,y);ctx.fillText(t,x,y);ctx.globalAlpha=1
   }
-  ctx.save();ctx.translate(W-16,H/2+70);ctx.rotate(-Math.PI/2);ctx.globalAlpha=.92;ctx.fillStyle=col('--fg');ctx.textAlign='center';ctx.textBaseline='middle';ctx.font='800 34px ui-rounded,"Hiragino Maru Gothic ProN",system-ui,sans-serif';ctx.fillText(score,0,0);ctx.restore();ctx.globalAlpha=1;
+  ctx.save();ctx.translate(W-27,H/2+70);ctx.rotate(-Math.PI/2);ctx.globalAlpha=.92;ctx.fillStyle=col('--fg');ctx.textAlign='center';ctx.textBaseline='middle';ctx.font='800 30px ui-rounded,"Hiragino Maru Gothic ProN",system-ui,sans-serif';ctx.fillText(score,0,0);ctx.restore();ctx.globalAlpha=1;
   sidePops.forEach((p,i)=>{ctx.globalAlpha=Math.min(1,(1.4-p.t)*2);ctx.fillStyle=col('--fg');ctx.textAlign='right';ctx.textBaseline='middle';ctx.font='800 15px ui-rounded,"Hiragino Maru Gothic ProN",system-ui,sans-serif';ctx.fillText((p.chain>1?p.chain+' CHAIN ':'')+'+'+p.pt,W-10,LINE+24+i*19)});ctx.globalAlpha=1;
   if(dangerT>0&&!over){
     ctx.strokeStyle=col('--accent');ctx.lineWidth=4;ctx.beginPath();ctx.moveTo(0,LINE);ctx.lineTo(W,LINE);ctx.stroke();ctx.strokeRect(2,2,W-4,H-4);
