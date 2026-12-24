@@ -39,12 +39,12 @@ p{font-size:12px;color:var(--sub);line-height:1.7}
 <label>箱の揺れ<input type="range" id="shake" min="0" max="100" value="40"></label>
 <label>描画FPS<select id="fps"><option value="0">制限なし</option><option value="60">60</option><option value="30">30</option></select></label>
 <label>音量<input type="range" id="vol" min="0" max="100" value="30"></label>
-<label>操作を反転<input type="checkbox" id="flip" style="justify-self:start" checked></label>
+<label>操作を反転<input type="checkbox" id="flip" style="justify-self:start"></label>
 <label>テーマ<select id="theme"><option value="dark">黒（sobosuba風）</option><option value="light">明るい</option></select></label>
 <label>狙い表示<select id="aimstyle"><option value="arrow">矢印</option><option value="traj">放物線</option></select></label>
 </details>
 <details><summary>遊び方</summary>
-<p>上の予約欄で漂っている玉から1つを押してドラッグし、離すと発射。指が遠いほど強く飛びます。初期設定では引いた逆向き（矢印の向き）に飛びます。玉の近くに戻して離すとキャンセル。「操作を反転」を外すと指の向きに飛びます。<br>待っている玉は左右の横から出てきて、撃つまで浮いています。撃った玉が浮いている玉と合体すると、合体後の玉も浮いたままです。<br>箱で作った一番大きい数字が増えるほど、浮く玉の数が増え、大きい玉も出ます。<br>合体するとできた数字が得点に加わります。1回の発射から1.5秒以内に続けて合体するとCHAINになり、得点が2倍、3倍と増えます（最大10倍）。<br><b>ゲームオーバー</b>：落ちた玉が積み上がり、左右の壁ぎわの両方で点線より上に出た状態が合計2.5秒ほど続くと終了です。片側だけならセーフで、浮いている玉は数えません。</p></details>
+<p>上の予約欄で漂っている玉から1つを押してドラッグし、離すと発射。指が遠いほど強く飛びます。ドラッグした向き（矢印の向き）に飛びます。玉の近くに戻して離すとキャンセル。「操作を反転」を入れると引いた逆向きに飛びます。<br>待っている玉は上部に詰めて並び、撃つまで浮いています。撃った玉が浮いている玉と合体すると、合体後の玉も浮いたままです。<br>箱で作った一番大きい数字が増えるほど、浮く玉の数が増え、大きい玉も出ます。<br>合体するとできた数字が得点に加わります。1回の発射から1.5秒以内に続けて合体するとCHAINになり、得点が2倍、3倍と増えます（最大10倍）。<br><b>ゲームオーバー</b>：落ちた玉が積み上がり、左右の壁ぎわの両方で点線より上に出た状態が合計2.5秒ほど続くと終了です。片側だけならセーフで、浮いている玉は数えません。</p></details>
 </main>
 <script>
 let W=400;const H=600,LINE=105,BAR=56,LIMIT=2.5,SUB=4,DT=1/60/SUB,PAD=3,G=900,CHAM=48,BY=175,BR=17;
@@ -65,7 +65,8 @@ function make(x,y,l,vx,vy,r0){
 function reset(){
   mode=$('mode').value;W=mode==='narrow'?320:400;
   blobs=[];score=0;maxV=1;over=false;cool=0;dangerT=0;chain=0;chainT=0;paused=false;score=0;$('dlg').hidden=true;$('goal').hidden=mode!=='sprint';pops=[];sidePops=[];pending=[];aim=sel=null;pool=[0,1,2];poolCount=0;time=0;spawnT=0;emptyT=0;
-  best=+store.get('mochiBest3-'+mode)||0;$('over').hidden=true;hud();for(const x of slotXs(3))spawn(0,draw1(x),x,true)
+  best=+store.get('mochiBest3-'+mode)||0;$('over').hidden=true;hud();for(let i=0;i<3;i++)spawn(0,draw1(W/2+i*40),W/2,true);
+  {const w=blobs.filter(b=>b.wait),xs=packedXs(w.map(b=>b.r));w.forEach((b,i)=>{const dx=xs[i]-b.x;for(const q of b.p){q.x+=dx;q.px+=dx;q.ox+=dx}bounds(b)})}
 }
 const rank=()=>Math.round(Math.log(maxV)/Math.log(base())),grow=()=>Math.max(0,Math.floor((rank()-3)/2)),queueMax=()=>Math.min(6,3+grow());
 function hud(){
@@ -79,16 +80,18 @@ function draw1(x){
   const w=c.map(l=>[4,3,2.5,1,.7,.5][l]);let r=Math.random()*w.reduce((a,b)=>a+b,0);
   return c.find((l,i)=>(r-=w[i])<0)??c[0]
 }
-const slotXs=n=>{if(n<=1)return[W/2];const sp=Math.min(96,(W-90)/(n-1)),x0=W/2-sp*(n-1)/2;return Array.from({length:n},(_,i)=>x0+sp*i)};
+const packedXs=rs=>{if(!rs.length)return[];const gap=2;let total=rs.reduce((a,r)=>a+2*r,0)+gap*(rs.length-1);const k=Math.min(1,(W-16)/total);let x=W/2-total*k/2;return rs.map(r=>{const cx=x+r*k;x+=(2*r+gap)*k;return cx})};
 function spawn(side,l,at,fadeIn){
   const r=radius(l),x=at??(side<0?r+PAD+2:W-r-PAD-2);
   const b=make(x,62,l,at===undefined?-side*170:0,0);b.wait=true;b.enter=at===undefined;b.side=side;b.fade=fadeIn?0:1;bounds(b);blobs.push(b)
 }
 function spawnSlot(){
-  const waiting=blobs.filter(b=>b.wait),slots=slotXs(waiting.length+1);
-  let bx=slots[0],bd=-1;
-  for(const x of slots){const d=waiting.length?Math.min(...waiting.map(b=>Math.abs(b.x-x))):0;if(d>bd){bd=d;bx=x}}
-  spawn(0,draw1(bx),bx,true)
+  const waiting=blobs.filter(b=>b.wait).sort((a,b)=>a.x-b.x);
+  const l=draw1(waiting.length?waiting[waiting.length-1].x+60:W/2),r=radius(l);
+  const xs=packedXs([...waiting.map(b=>b.r),r]);
+  let bx=xs[xs.length-1];
+  if(waiting.length)bx=Math.min(W-r-3,Math.max(bx,Math.max(...waiting.map(b=>b.x+b.r))+r+2));
+  spawn(0,l,bx,true)
 }
 const clear=(side,r)=>blobs.every(b=>!b.wait||(side<0?b.minx>2*r+6:b.maxx<W-2*r-6));
 let turn=1;
@@ -160,7 +163,7 @@ function collide(A,B){
 function step(){
   const soft=$('soft').value/100*.45,damp=.06-.055*($('wob').value/100);
   const waiting=blobs.filter(b=>b.wait).sort((a,b)=>a.x-b.x);
-  const slots=slotXs(waiting.length);waiting.forEach((b,i)=>b.tx=slots[i]);
+  const slots=packedXs(waiting.map(b=>b.r));waiting.forEach((b,i)=>b.tx=slots[i]);
   hitCool=Math.max(0,hitCool-1);
   for(let s=0;s<SUB;s++){
     for(const b of blobs){
@@ -170,7 +173,7 @@ function step(){
         let vx=q.x-q.px,vy=q.y-q.py;
         vx=(vx+(mx-vx)*damp)*.9992;vy=(vy+(my-vy)*damp)*.9992;
         const v=Math.hypot(vx,vy);if(v>6){vx*=6/v;vy*=6/v}
-        if(b.wait){vx*=.97;vy*=.9;vx+=(b.tx-b.x)*.012}
+        if(b.wait){vy*=.9;const tvx=Math.max(-55,Math.min(55,(b.tx-b.x)*1.4))*DT;vx+=(tvx-vx)*.02}
         q.px=q.x;q.py=q.y;q.x+=vx;q.y+=vy+(b.wait?(62-b.y)*30:G)*DT*DT;
       }
       shape(b,soft);shape(b,soft);
@@ -328,11 +331,10 @@ const pause=()=>{if(!over&&!stopped())dialog('一時停止','',[['再開'],['最
 $('pause').onclick=pause;
 addEventListener('visibilitychange',()=>{if(document.hidden&&playing())pause()});
 const KEYS=['soft','wob','shake','fps','vol','flip','mode','theme','aimstyle'];
-function saveSet(){store.set('mochiSet',JSON.stringify({v:2,...Object.fromEntries(KEYS.map(k=>[k,k==='flip'?$(k).checked:$(k).value]))}))}
+function saveSet(){store.set('mochiSet',JSON.stringify({v:3,...Object.fromEntries(KEYS.map(k=>[k,k==='flip'?$(k).checked:$(k).value]))}))}
 for(const k of KEYS.slice(0,-1))$(k).addEventListener('input',saveSet);
 try{const d=JSON.parse(store.get('mochiSet'))||{};for(const k of KEYS)if(k in d){if(k==='flip')$(k).checked=d[k];else $(k).value=d[k]}
-if(!('theme' in d))$('flip').checked=true;
-if(d.v!==2){$('soft').value=30;saveSet()}}catch(e){}
+if(d.v!==3){if(d.v!==2)$('soft').value=30;$('flip').checked=false;saveSet()}}catch(e){}
 const applyTheme=()=>document.documentElement.dataset.theme=$('theme').value;
 $('theme').addEventListener('input',applyTheme);applyTheme();
 addEventListener('pagehide',save);setInterval(save,3000);
