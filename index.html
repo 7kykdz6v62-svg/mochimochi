@@ -34,7 +34,7 @@ p{font-size:12px;color:var(--sub);line-height:1.7}
 <div id="over" hidden><h1 id="ttl">ゲームオーバー</h1><div id="final"></div><br><button id="again">もう一度</button></div>
 <div id="dlg" role="dialog" aria-modal="true" hidden><h1 id="dt"></h1><div id="dm"></div><div class="btns" id="db"></div></div></div>
 <details><summary>設定</summary>
-<label>やわらかさ<input type="range" id="soft" min="0" max="100" value="30"></label>
+<label>やわらかさ<input type="range" id="soft" min="0" max="100" value="55"></label>
 <label>ぷるぷる時間<input type="range" id="wob" min="0" max="100" value="85"></label>
 <label>箱の揺れ<input type="range" id="shake" min="0" max="100" value="40"></label>
 <label>描画FPS<select id="fps"><option value="0">制限なし</option><option value="60">60</option><option value="30">30</option></select></label>
@@ -47,7 +47,7 @@ p{font-size:12px;color:var(--sub);line-height:1.7}
 <p>上の予約欄で漂っている玉から1つを押してドラッグし、離すと発射。指が遠いほど強く飛びます。ドラッグした向き（矢印の向き）に飛びます。玉の近くに戻して離すとキャンセル。「操作を反転」を入れると引いた逆向きに飛びます。<br>待っている玉は上部に詰めて並び、撃つまで浮いています。撃った玉が浮いている玉と合体すると、合体後の玉も浮いたままです。<br>浮く玉は1個から始まり、発射するたびに増えて3〜4個で安定します。箱で作った一番大きい数字が増えるほど、大きい玉も出ます（最大64）。<br>スコアは盤面にある玉の合計値です。合体すると「+できた数字」が右側に表示されます。1回の発射から1.5秒以内に続けて合体するとCHAIN回数が表示されます（得点倍率はありません）。<br><b>ゲームオーバー</b>：落ちた玉が積み上がり、左右の壁ぎわの両方で点線より上に出た状態が合計2.5秒ほど続くと終了です。片側だけならセーフで、浮いている玉は数えません。</p></details>
 </main>
 <script>
-let W=400;const H=600,LINE=105,BAR=56,LIMIT=2.5,SUB=4,DT=1/60/SUB,PAD=3,G=900,CHAM=48,BY=175,BR=17;
+let W=400;const H=600,LINE=105,BAR=56,LIMIT=2.5,SUB=4,DT=1/60/SUB,PAD=3,G=900,CHAM=48,BY=175,BR=30;
 const cv=document.getElementById('c'),ctx=cv.getContext('2d'),$=id=>document.getElementById(id);
 let blobs,score,maxV,aim=null,sel=null,over,cool,press,shakeAmp=0,pops=[],best=0,dangerT=0;
 let chain=0,chainT=0,paused=false,mode='classic',pool,poolCount,time,spawnT,emptyT,sidePops=[],pending=[],hitCool=0,bid=0;
@@ -80,7 +80,7 @@ function draw1(x){
   const w=c.map(l=>[4,3,2.5,1,.7,.5,.35][Math.min(l,6)]);let r=Math.random()*w.reduce((a,b)=>a+b,0);
   return c.find((l,i)=>(r-=w[i])<0)??c[0]
 }
-const packedXs=rs=>{if(!rs.length)return[];const gap=2;let total=rs.reduce((a,r)=>a+2*r,0)+gap*(rs.length-1);const k=Math.min(1,(W-16)/total);let x=W/2-total*k/2;return rs.map(r=>{const cx=x+r*k;x+=(2*r+gap)*k;return cx})};
+const packedXs=rs=>{if(!rs.length)return[];const gap=0;let total=rs.reduce((a,r)=>a+2*r,0)+gap*(rs.length-1);const k=Math.min(1,(W-16)/total);let x=W/2-total*k/2;return rs.map(r=>{const cx=x+r*k;x+=(2*r+gap)*k;return cx})};
 function spawn(side,l,at,fadeIn){
   const r=radius(l),x=at??(side<0?r+PAD+2:W-r-PAD-2);
   const b=make(x,62,l,at===undefined?-side*170:0,0);b.wait=true;b.enter=at===undefined;b.side=side;b.fade=fadeIn?0:1;bounds(b);blobs.push(b)
@@ -126,16 +126,16 @@ function area(p){let a=0;for(let i=0,n=p.length;i<n;i++){const q=p[i],s=p[(i+1)%
 function shape(b,soft){
   const p=b.p,n=b.n,L=2*b.r*Math.sin(Math.PI/n),L2=2*b.r*Math.sin(2*Math.PI/n);
   const link=(a,c,len,k)=>{const dx=c.x-a.x,dy=c.y-a.y,d=Math.hypot(dx,dy)||1,f=(d-len)/d*.5*k;a.x+=dx*f;a.y+=dy*f;c.x-=dx*f;c.y-=dy*f};
-  for(let i=0;i<n;i++){link(p[i],p[(i+1)%n],L,.92);link(p[i],p[(i+2)%n],L2,.24-.15*soft)}
+  for(let i=0;i<n;i++){link(p[i],p[(i+1)%n],L,.94-.30*soft);link(p[i],p[(i+2)%n],L2,Math.max(.04,.26-.22*soft))}
   const A0=n/2*b.r*b.r*Math.sin(6.2832/n),g=[];let s=0;
   for(let i=0;i<n;i++){const a=p[(i+n-1)%n],c=p[(i+1)%n],gx=(c.y-a.y)/2,gy=(a.x-c.x)/2;g.push(gx,gy);s+=gx*gx+gy*gy}
-  const lam=(A0-area(p))/(s||1)*(.98-.5*soft);
+  const lam=(A0-area(p))/(s||1)*Math.max(.35,.98-.65*soft);
   for(let i=0;i<n;i++){p[i].x+=g[2*i]*lam;p[i].y+=g[2*i+1]*lam}
 }
 function bounds(b){let a=1e9,c=1e9,d=-1e9,e=-1e9,sx=0,sy=0;for(const q of b.p){a=Math.min(a,q.x);c=Math.min(c,q.y);d=Math.max(d,q.x);e=Math.max(e,q.y);sx+=q.x;sy+=q.y}b.minx=a;b.miny=c;b.maxx=d;b.maxy=e;b.x=sx/b.n;b.y=sy/b.n;let vx=0,vy=0;for(const q of b.p){vx+=q.x-q.px;vy+=q.y-q.py}b.vx=vx/b.n/DT;b.vy=vy/b.n/DT}
 
 // push particles of A out of polygon B; returns true when touching
-function collide(A,B){
+function collide(A,B,k=1){const mA=A.r*A.r,mB=B.r*B.r,shareA=mB/(mA+mB),shareB=mA/(mA+mB);
   let touch=false;const P=B.p,n=B.n;
   for(const q of A.p){
     if(q.x<B.minx-PAD||q.x>B.maxx+PAD||q.y<B.miny-PAD||q.y>B.maxy+PAD)continue;
@@ -151,7 +151,7 @@ function collide(A,B){
     touch=true;
     let nx=cx-q.x,ny=cy-q.y;if(!inside){nx=-nx;ny=-ny}
     const len=Math.hypot(nx,ny)||1;nx/=len;ny/=len;
-    const depth=inside?bd+PAD:PAD-bd,m=depth*.5,a=P[(bi+n-1)%n],c=P[bi],w=m/((1-bt)**2+bt*bt);
+    const depth=inside?bd+PAD:PAD-bd,m=depth*shareA*k,a=P[(bi+n-1)%n],c=P[bi],w=depth*shareB*k/((1-bt)**2+bt*bt);
     q.x+=nx*m;q.y+=ny*m;
     a.x-=nx*w*(1-bt);a.y-=ny*w*(1-bt);c.x-=nx*w*bt;c.y-=ny*w*bt;
   }
@@ -159,10 +159,10 @@ function collide(A,B){
 }
 
 function step(){
-  const soft=$('soft').value/100*.45,damp=.06-.055*($('wob').value/100);
+  const soft=$('soft').value/100,damp=.06-.055*($('wob').value/100);
   const waiting=blobs.filter(b=>b.wait).sort((a,b)=>a.x-b.x);
   const slots=packedXs(waiting.map(b=>b.r));waiting.forEach((b,i)=>b.tx=slots[i]);
-  for(let k=0;k<3;k++)for(let i=0;i+1<waiting.length;i++){const a=waiting[i],b=waiting[i+1],need=a.r+b.r+2,d=b.x-a.x;
+  for(let k=0;k<4;k++)for(let i=0;i+1<waiting.length;i++){const a=waiting[i],b=waiting[i+1],need=a.r+b.r,d=b.x-a.x;
     if(d<need){const push=(need-d)/2;for(const q of a.p){q.x-=push;q.px-=push}for(const q of b.p){q.x+=push;q.px+=push}bounds(a);bounds(b)}}
   hitCool=Math.max(0,hitCool-1);
   for(let s=0;s<SUB;s++){
@@ -173,21 +173,20 @@ function step(){
         let vx=q.x-q.px,vy=q.y-q.py;
         vx=(vx+(mx-vx)*damp)*.9992;vy=(vy+(my-vy)*damp)*.9992;
         const v=Math.hypot(vx,vy);if(v>6){vx*=6/v;vy*=6/v}
-        if(b.wait){vy*=.9;const cap=b.enter?240:55,tvx=Math.max(-cap,Math.min(cap,(b.tx-b.x)*1.4))*DT;vx+=(tvx-vx)*(b.enter?.08:.02)}
+        if(b.wait){vy*=.9;const cap=b.enter?280:180,tvx=Math.max(-cap,Math.min(cap,(b.tx-b.x)*4))*DT;vx+=(tvx-vx)*(b.enter?.10:.07)}
         q.px=q.x;q.py=q.y;q.x+=vx;q.y+=vy+(b.wait?(62-b.y)*30:G)*DT*DT;
       }
       shape(b,soft);shape(b,soft);
-      if(b.wait){bounds(b);for(let i=0;i<b.n;i++){const a=i/b.n*6.2832,q=b.p[i],tx=b.x+Math.cos(a)*b.r,ty=b.y+Math.sin(a)*b.r;q.x+=(tx-q.x)*.12;q.y+=(ty-q.y)*.12}}
+      if(b.wait){bounds(b);for(let i=0;i<b.n;i++){const a=i/b.n*6.2832,q=b.p[i],tx=b.x+Math.cos(a)*b.r,ty=b.y+Math.sin(a)*b.r;q.x+=(tx-q.x)*.18;q.y+=(ty-q.y)*.18}}
     }
     blobs.forEach(bounds);
     const merges=[],links=new Map();
     for(let i=0;i<blobs.length;i++)for(let j=i+1;j<blobs.length;j++){
       const a=blobs[i],b=blobs[j];
-      if(a.wait&&b.wait)continue;
       if(a.minx>b.maxx+PAD||b.minx>a.maxx+PAD||a.miny>b.maxy+PAD||b.miny>a.maxy+PAD)continue;
-      const t1=collide(a,b),t2=collide(b,a);
+      const ww=a.wait&&b.wait,t1=collide(a,b,ww?.4:1),t2=collide(b,a,ww?.4:1);
       if((t1||t2)&&hitCool===0&&Math.hypot(a.vx-b.vx,a.vy-b.vy)>260){tone(110,55,.09,'sine',.6);hitCool=10}
-      if((t1||t2)&&a.l===b.l&&a.l<topL()&&!(a.wait&&b.wait)){
+      if((t1||t2)&&a.l===b.l&&a.l<topL()){
         if(need()===2){if(!pending.some(m=>(m.a===a&&m.b===b)||(m.a===b&&m.b===a)))pending.push({a,b,t:1})}
         else for(const [u,v] of [[a,b],[b,a]]){if(!links.has(u))links.set(u,new Set());links.get(u).add(v)}
       }
@@ -337,10 +336,10 @@ const pause=()=>{if(!over&&!stopped())dialog('一時停止','',[['再開'],['最
 $('pause').onclick=pause;
 addEventListener('visibilitychange',()=>{if(document.hidden&&playing())pause()});
 const KEYS=['soft','wob','shake','fps','vol','flip','mode','theme','aimstyle'];
-function saveSet(){store.set('mochiSet',JSON.stringify({v:3,...Object.fromEntries(KEYS.map(k=>[k,k==='flip'?$(k).checked:$(k).value]))}))}
+function saveSet(){store.set('mochiSet',JSON.stringify({v:4,...Object.fromEntries(KEYS.map(k=>[k,k==='flip'?$(k).checked:$(k).value]))}))}
 for(const k of KEYS.slice(0,-1))$(k).addEventListener('input',saveSet);
 try{const d=JSON.parse(store.get('mochiSet'))||{};for(const k of KEYS)if(k in d){if(k==='flip')$(k).checked=d[k];else $(k).value=d[k]}
-if(d.v!==3){if(d.v!==2)$('soft').value=30;$('flip').checked=false;saveSet()}}catch(e){}
+if(d.v!==4){$('soft').value=55;if(d.v!==3&&d.v!==2)$('flip').checked=false;saveSet()}}catch(e){}
 const applyTheme=()=>document.documentElement.dataset.theme=$('theme').value;
 $('theme').addEventListener('input',applyTheme);applyTheme();
 addEventListener('pagehide',save);setInterval(save,3000);
