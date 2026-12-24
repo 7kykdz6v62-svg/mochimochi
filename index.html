@@ -34,7 +34,7 @@ p{font-size:12px;color:var(--sub);line-height:1.7}
 <div id="over" hidden><h1 id="ttl">ゲームオーバー</h1><div id="final"></div><br><button id="again">もう一度</button></div>
 <div id="dlg" role="dialog" aria-modal="true" hidden><h1 id="dt"></h1><div id="dm"></div><div class="btns" id="db"></div></div></div>
 <details><summary>設定</summary>
-<label>やわらかさ<input type="range" id="soft" min="0" max="100" value="60"></label>
+<label>やわらかさ<input type="range" id="soft" min="0" max="100" value="30"></label>
 <label>ぷるぷる時間<input type="range" id="wob" min="0" max="100" value="85"></label>
 <label>箱の揺れ<input type="range" id="shake" min="0" max="100" value="40"></label>
 <label>描画FPS<select id="fps"><option value="0">制限なし</option><option value="60">60</option><option value="30">30</option></select></label>
@@ -65,7 +65,7 @@ function make(x,y,l,vx,vy,r0){
 function reset(){
   mode=$('mode').value;W=mode==='narrow'?320:400;
   blobs=[];score=0;maxV=1;over=false;cool=0;dangerT=0;chain=0;chainT=0;paused=false;score=0;$('dlg').hidden=true;$('goal').hidden=mode!=='sprint';pops=[];sidePops=[];pending=[];aim=sel=null;pool=[0,1,2];poolCount=0;time=0;spawnT=0;emptyT=0;
-  best=+store.get('mochiBest3-'+mode)||0;$('over').hidden=true;hud();spawn(-1,draw1(0));spawn(1,draw1(W));spawn(-1,draw1(0))
+  best=+store.get('mochiBest3-'+mode)||0;$('over').hidden=true;hud();for(const x of slotXs(3))spawn(0,draw1(x),x,true)
 }
 const rank=()=>Math.round(Math.log(maxV)/Math.log(base())),grow=()=>Math.max(0,Math.floor((rank()-3)/2)),queueMax=()=>Math.min(6,3+grow());
 function hud(){
@@ -79,17 +79,22 @@ function draw1(x){
   const w=c.map(l=>[4,3,2.5,1,.7,.5][l]);let r=Math.random()*w.reduce((a,b)=>a+b,0);
   return c.find((l,i)=>(r-=w[i])<0)??c[0]
 }
-function spawn(side,l,at){
+const slotXs=n=>{if(n<=1)return[W/2];const sp=Math.min(96,(W-90)/(n-1)),x0=W/2-sp*(n-1)/2;return Array.from({length:n},(_,i)=>x0+sp*i)};
+function spawn(side,l,at,fadeIn){
   const r=radius(l),x=at??(side<0?r+PAD+2:W-r-PAD-2);
-  const b=make(x,Math.max(BAR,r+6),l,at===undefined?-side*170:0,0);b.wait=true;b.enter=at===undefined;b.side=side;b.fade=at===undefined?0:1;bounds(b);blobs.push(b)
+  const b=make(x,62,l,at===undefined?-side*170:0,0);b.wait=true;b.enter=at===undefined;b.side=side;b.fade=fadeIn?0:1;bounds(b);blobs.push(b)
+}
+function spawnSlot(){
+  const waiting=blobs.filter(b=>b.wait),slots=slotXs(waiting.length+1);
+  let bx=slots[0],bd=-1;
+  for(const x of slots){const d=waiting.length?Math.min(...waiting.map(b=>Math.abs(b.x-x))):0;if(d>bd){bd=d;bx=x}}
+  spawn(0,draw1(bx),bx,true)
 }
 const clear=(side,r)=>blobs.every(b=>!b.wait||(side<0?b.minx>2*r+6:b.maxx<W-2*r-6));
 let turn=1;
 function supply(){
   const waiting=blobs.filter(b=>b.wait).length;
-  if(waiting<queueMax()){
-    for(const side of [turn,-turn]){const l=draw1(side<0?0:W);if(clear(side,radius(l))){spawn(side,l);turn=-side;break}}
-  }
+  if(waiting<queueMax())spawnSlot();
   if(blobs.some(b=>b.wait))emptyT=0;else if(++emptyT>3){spawn(0,Math.min(safeCap(),draw1(W/2)),W/2);emptyT=0}
 }
 function finish(win){
@@ -120,10 +125,10 @@ function area(p){let a=0;for(let i=0,n=p.length;i<n;i++){const q=p[i],s=p[(i+1)%
 function shape(b,soft){
   const p=b.p,n=b.n,L=2*b.r*Math.sin(Math.PI/n),L2=2*b.r*Math.sin(2*Math.PI/n);
   const link=(a,c,len,k)=>{const dx=c.x-a.x,dy=c.y-a.y,d=Math.hypot(dx,dy)||1,f=(d-len)/d*.5*k;a.x+=dx*f;a.y+=dy*f;c.x-=dx*f;c.y-=dy*f};
-  for(let i=0;i<n;i++){link(p[i],p[(i+1)%n],L,.7);link(p[i],p[(i+2)%n],L2,.13-.10*soft)}
+  for(let i=0;i<n;i++){link(p[i],p[(i+1)%n],L,.92);link(p[i],p[(i+2)%n],L2,.24-.15*soft)}
   const A0=n/2*b.r*b.r*Math.sin(6.2832/n),g=[];let s=0;
   for(let i=0;i<n;i++){const a=p[(i+n-1)%n],c=p[(i+1)%n],gx=(c.y-a.y)/2,gy=(a.x-c.x)/2;g.push(gx,gy);s+=gx*gx+gy*gy}
-  const lam=(A0-area(p))/(s||1)*(.75-.55*soft);
+  const lam=(A0-area(p))/(s||1)*(.98-.5*soft);
   for(let i=0;i<n;i++){p[i].x+=g[2*i]*lam;p[i].y+=g[2*i+1]*lam}
 }
 function bounds(b){let a=1e9,c=1e9,d=-1e9,e=-1e9,sx=0,sy=0;for(const q of b.p){a=Math.min(a,q.x);c=Math.min(c,q.y);d=Math.max(d,q.x);e=Math.max(e,q.y);sx+=q.x;sy+=q.y}b.minx=a;b.miny=c;b.maxx=d;b.maxy=e;b.x=sx/b.n;b.y=sy/b.n;let vx=0,vy=0;for(const q of b.p){vx+=q.x-q.px;vy+=q.y-q.py}b.vx=vx/b.n/DT;b.vy=vy/b.n/DT}
@@ -153,9 +158,9 @@ function collide(A,B){
 }
 
 function step(){
-  const soft=$('soft').value/100*.7,damp=.06-.055*($('wob').value/100);
+  const soft=$('soft').value/100*.45,damp=.06-.055*($('wob').value/100);
   const waiting=blobs.filter(b=>b.wait).sort((a,b)=>a.x-b.x);
-  waiting.forEach((b,i)=>b.tx=waiting.length===1?W/2:50+(W-100)*i/(waiting.length-1));
+  const slots=slotXs(waiting.length);waiting.forEach((b,i)=>b.tx=slots[i]);
   hitCool=Math.max(0,hitCool-1);
   for(let s=0;s<SUB;s++){
     for(const b of blobs){
@@ -165,15 +170,16 @@ function step(){
         let vx=q.x-q.px,vy=q.y-q.py;
         vx=(vx+(mx-vx)*damp)*.9992;vy=(vy+(my-vy)*damp)*.9992;
         const v=Math.hypot(vx,vy);if(v>6){vx*=6/v;vy*=6/v}
-        if(b.wait){vx*=.996;vy*=.99;vx+=(b.tx-b.x)*(b.enter?.002:.004)}
-        q.px=q.x;q.py=q.y;q.x+=vx;q.y+=vy+(b.wait?(Math.max(BAR,b.r+6)-b.y)*30:G)*DT*DT;
+        if(b.wait){vx*=.97;vy*=.9;vx+=(b.tx-b.x)*.012}
+        q.px=q.x;q.py=q.y;q.x+=vx;q.y+=vy+(b.wait?(62-b.y)*30:G)*DT*DT;
       }
-      shape(b,soft);
+      shape(b,soft);shape(b,soft);
     }
     blobs.forEach(bounds);
     const merges=[],links=new Map();
     for(let i=0;i<blobs.length;i++)for(let j=i+1;j<blobs.length;j++){
       const a=blobs[i],b=blobs[j];
+      if(a.wait&&b.wait)continue;
       if(a.minx>b.maxx+PAD||b.minx>a.maxx+PAD||a.miny>b.maxy+PAD||b.miny>a.maxy+PAD)continue;
       const t1=collide(a,b),t2=collide(b,a);
       if((t1||t2)&&hitCool===0&&Math.hypot(a.vx-b.vx,a.vy-b.vy)>260){tone(110,55,.09,'sine',.6);hitCool=10}
@@ -206,7 +212,7 @@ function step(){
       let vx=0,vy=0,n=0,x=0,y=0;for(const c of g){x+=c.x/g.length;y+=c.y/g.length;n+=c.n;for(const q of c.p){vx+=q.x-q.px;vy+=q.y-q.py}}
       const k=1/n/DT,l=g[0].l+1;
       const m=make(x,y,l,vx*k,vy*k,radius(l)*.75);m.age=Math.max(...g.map(c=>c.age));m.m=true;m.wait=g.some(c=>c.wait);bounds(m);blobs.push(m);
-      maxV=Math.max(maxV,val(l));chain=chainT>0?chain+1:1;chainT=1.5;const pt=val(l)*Math.min(chain,10);score+=pt;pops.push({x,y,t:0,l,pt,chain});sidePops.push({pt,chain,t:0});if(sidePops.length>6)sidePops.shift();tone(260+Math.min(chain,10)*70,520+Math.min(chain,10)*90,.14,'sine',.8);
+      maxV=Math.max(maxV,val(l));chain=chainT>0?chain+1:1;chainT=1.5;const pt=val(l)*Math.min(chain,10);score+=pt;pops.push({x,y,t:0,l,pt,chain});sidePops=[{pt,chain,t:0}];tone(260+Math.min(chain,10)*70,520+Math.min(chain,10)*90,.14,'sine',.8);
     }
     if(merges.length){blobs=blobs.filter(b=>!b.dead);hud()}
   }
@@ -226,7 +232,7 @@ function step(){
     const nb=make(x,y,l,vx*k,vy*k,radius(l)*.75);nb.age=Math.max(a.age,b.age);nb.m=true;nb.wait=a.wait||b.wait;bounds(nb);
     blobs=blobs.filter(c=>c!==a&&c!==b);blobs.push(nb);
     maxV=Math.max(maxV,val(l));chain=chainT>0?chain+1:1;chainT=1.5;const pt=val(l)*Math.min(chain,10);score+=pt;
-    pops.push({x,y,t:0,l,pt,chain});sidePops.push({pt,chain,t:0});if(sidePops.length>6)sidePops.shift();
+    pops.push({x,y,t:0,l,pt,chain});sidePops=[{pt,chain,t:0}];
     tone(260+Math.min(chain,10)*70,520+Math.min(chain,10)*90,.14,'sine',.8);hud()}
 }
 
@@ -262,9 +268,10 @@ function draw(alpha){
     if(p.t<.4){ctx.globalAlpha=1-p.t/.4;ctx.strokeStyle=color(p.l);ctx.lineWidth=4;ctx.beginPath();ctx.arc(p.x,p.y,radius(p.l)+p.t*80,0,7);ctx.stroke()}
     ctx.globalAlpha=Math.min(1,(.9-p.t)*3);ctx.textAlign='center';ctx.textBaseline='middle';ctx.lineWidth=4;ctx.strokeStyle=col('--box');ctx.fillStyle=col('--accent');
     const y=p.y-radius(p.l)-p.t*30,t=(p.chain>1?p.chain+' CHAIN ':'')+'+'+p.pt;
-    ctx.font=`800 ${p.chain>1?22:15}px ui-rounded,"Hiragino Maru Gothic ProN",system-ui,sans-serif`;const hw=ctx.measureText(t).width/2+8,x=Math.max(hw,Math.min(W-hw,p.x));ctx.strokeText(t,x,y);ctx.fillText(t,x,y);ctx.globalAlpha=1
+    ctx.font=`800 ${p.chain>1?15:14}px ui-rounded,"Hiragino Maru Gothic ProN",system-ui,sans-serif`;const hw=ctx.measureText(t).width/2+8,x=Math.max(hw,Math.min(W-hw,p.x));ctx.strokeText(t,x,y);ctx.fillText(t,x,y);ctx.globalAlpha=1
   }
-  ctx.save();ctx.translate(W-27,H/2+70);ctx.rotate(-Math.PI/2);ctx.globalAlpha=.92;ctx.fillStyle=col('--fg');ctx.textAlign='center';ctx.textBaseline='middle';ctx.font='800 30px ui-rounded,"Hiragino Maru Gothic ProN",system-ui,sans-serif';ctx.fillText(score,0,0);ctx.restore();ctx.globalAlpha=1;
+  {const dig=String(score).length,fs=dig<=3?28:dig===4?24:dig===5?20:17;
+  ctx.save();ctx.translate(W-14-fs/2,H/2+70);ctx.rotate(-Math.PI/2);ctx.globalAlpha=.92;ctx.fillStyle=col('--fg');ctx.textAlign='center';ctx.textBaseline='middle';ctx.font=`800 ${fs}px ui-rounded,"Hiragino Maru Gothic ProN",system-ui,sans-serif`;ctx.fillText(score,0,0);ctx.restore();ctx.globalAlpha=1}
   sidePops.forEach((p,i)=>{ctx.globalAlpha=Math.min(1,(1.4-p.t)*2);ctx.fillStyle=col('--fg');ctx.textAlign='right';ctx.textBaseline='middle';ctx.font='800 15px ui-rounded,"Hiragino Maru Gothic ProN",system-ui,sans-serif';ctx.fillText((p.chain>1?p.chain+' CHAIN ':'')+'+'+p.pt,W-10,LINE+24+i*19)});ctx.globalAlpha=1;
   if(dangerT>0&&!over){
     ctx.strokeStyle=col('--accent');ctx.lineWidth=4;ctx.beginPath();ctx.moveTo(0,LINE);ctx.lineTo(W,LINE);ctx.stroke();ctx.strokeRect(2,2,W-4,H-4);
@@ -321,10 +328,11 @@ const pause=()=>{if(!over&&!stopped())dialog('一時停止','',[['再開'],['最
 $('pause').onclick=pause;
 addEventListener('visibilitychange',()=>{if(document.hidden&&playing())pause()});
 const KEYS=['soft','wob','shake','fps','vol','flip','mode','theme','aimstyle'];
-function saveSet(){store.set('mochiSet',JSON.stringify(Object.fromEntries(KEYS.map(k=>[k,k==='flip'?$(k).checked:$(k).value]))))}
+function saveSet(){store.set('mochiSet',JSON.stringify({v:2,...Object.fromEntries(KEYS.map(k=>[k,k==='flip'?$(k).checked:$(k).value]))}))}
 for(const k of KEYS.slice(0,-1))$(k).addEventListener('input',saveSet);
 try{const d=JSON.parse(store.get('mochiSet'))||{};for(const k of KEYS)if(k in d){if(k==='flip')$(k).checked=d[k];else $(k).value=d[k]}
-if(!('theme' in d))$('flip').checked=true}catch(e){}
+if(!('theme' in d))$('flip').checked=true;
+if(d.v!==2){$('soft').value=30;saveSet()}}catch(e){}
 const applyTheme=()=>document.documentElement.dataset.theme=$('theme').value;
 $('theme').addEventListener('input',applyTheme);applyTheme();
 addEventListener('pagehide',save);setInterval(save,3000);
